@@ -179,6 +179,16 @@
   }
 
   function moveItemToShelf(itemId, targetShelfId, beforeItemId = null) {
+    const prevScrollY = window.scrollY;
+    const prevShelfScrolls = {};
+    document.querySelectorAll(".shelf-items[data-shelf-id]").forEach((el) => {
+      prevShelfScrolls[el.dataset.shelfId] = el.scrollLeft;
+    });
+    const prevHeight = shelfContainer.offsetHeight;
+    if (prevHeight > 0) {
+      shelfContainer.style.minHeight = `${prevHeight}px`;
+    }
+
     const shelves = ensureShelfLayout(getItems());
     shelves.forEach((s) => {
       s.itemIds = s.itemIds.filter((id) => id !== itemId);
@@ -192,6 +202,17 @@
     }
     saveShelfLayouts();
     renderShelves();
+
+    document.querySelectorAll(".shelf-items[data-shelf-id]").forEach((el) => {
+      const savedLeft = prevShelfScrolls[el.dataset.shelfId];
+      if (typeof savedLeft === "number") {
+        el.scrollLeft = savedLeft;
+      }
+    });
+    window.scrollTo({ top: prevScrollY, behavior: "instant" });
+    window.requestAnimationFrame(() => {
+      shelfContainer.style.minHeight = "";
+    });
   }
 
   function loadTmdbCache() {
@@ -738,6 +759,13 @@
             if (touchGhost) {
               touchGhost.style.left = `${touch.clientX}px`;
               touchGhost.style.top = `${touch.clientY}px`;
+            }
+            // Gently scroll page only when finger is very close to top/bottom edge
+            const edgeZone = 68;
+            if (touch.clientY > window.innerHeight - edgeZone) {
+              window.scrollBy(0, 12);
+            } else if (touch.clientY < edgeZone) {
+              window.scrollBy(0, -12);
             }
             document.querySelectorAll(".is-drop-target, .is-drag-over").forEach((el) => {
               el.classList.remove("is-drop-target", "is-drag-over");
