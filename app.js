@@ -964,7 +964,11 @@
     const entry = getEntry(item);
     const isMusic = state.media === "music";
 
-    modalPoster.innerHTML = buildPosterHtml(item, entry, !item.posterUrl);
+    modalPoster.innerHTML = buildPosterHtml(
+      { ...item, posterUrl: item.posterUrlLarge || item.posterUrl },
+      entry,
+      !item.posterUrl
+    );
     if (item._coverRatio) {
       modalPoster.style.setProperty("--cover-ratio", item._coverRatio.toFixed(4));
     } else {
@@ -1040,6 +1044,9 @@
       communityScore: movie.vote_average || 0,
       synopsis: movie.overview || "No synopsis available.",
       posterUrl: movie.poster_path
+        ? `https://image.tmdb.org/t/p/w342${movie.poster_path}`
+        : "",
+      posterUrlLarge: movie.poster_path
         ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
         : "",
       spineColor: SPINE_PALETTE[idx % SPINE_PALETTE.length],
