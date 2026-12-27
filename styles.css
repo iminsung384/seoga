@@ -93,18 +93,10 @@ body {
   gap: 10px;
 }
 
-.brand-mark {
-  width: 8px;
-  height: 26px;
-  border-radius: 3px;
-  background: var(--accent-orange);
-}
-
-.brand-title {
-  font-size: 1.25rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  color: var(--text-white);
+.brand-logo {
+  height: 40px;
+  width: auto;
+  display: block;
 }
 
 .media-tabs {
@@ -394,6 +386,32 @@ body {
   padding: 4px 10px;
   outline: none;
   width: 240px;
+}
+
+.shelf-label-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shelf-delete-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 130, 100, 0.35);
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: transparent;
+  color: #ff9c82;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.shelf-delete-btn:hover {
+  background: rgba(207, 82, 40, 0.22);
+  border-color: #ff8c6e;
+  color: #ffffff;
 }
 
 .shelf-label span {
@@ -1399,6 +1417,32 @@ body {
   color: var(--text-muted);
 }
 
+.backup-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.backup-desc {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.backup-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.backup-import-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Responsive & Mobile Optimization */
 @media (max-width: 860px) {
   .main-container {
@@ -1449,8 +1493,8 @@ body {
     gap: 10px;
   }
 
-  .brand-title {
-    font-size: 1.1rem;
+  .brand-logo {
+    height: 32px;
   }
 
   .media-tabs {

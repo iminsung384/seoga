@@ -1,14 +1,17 @@
 (() => {
   const STORAGE_KEY = "seoga_archive_state_v2";
   const CUSTOM_MOVIES_KEY = "seoga_custom_movies_v1";
+  const REMOVED_IDS_KEY = "seoga_removed_ids_v1";
   const SHELF_LAYOUT_KEY = "seoga_shelf_layout_v1";
   const TMDB_KEY_STORAGE = "seoga_tmdb_api_key";
+  const TMDB_CACHE_KEY = "seoga_tmdb_cache_v1";
 
   const state = {
     media: "movie", // "movie" | "music"
     search: "",
-    tmdbMovies: null,
+    tmdbMovies: loadTmdbCache(),
     customMovies: loadCustomMovies(),
+    removedIds: loadRemovedIds(),
     shelfLayouts: loadShelfLayouts(),
     userEntries: loadUserEntries(),
     activeItemId: null,
@@ -65,6 +68,9 @@
   const statReviewedSub = document.getElementById("statReviewedSub");
   const genreStatsList = document.getElementById("genreStatsList");
   const ratingStatsList = document.getElementById("ratingStatsList");
+  const exportBackupBtn = document.getElementById("exportBackupBtn");
+  const importBackupInput = document.getElementById("importBackupInput");
+  const backupStatusMsg = document.getElementById("backupStatusMsg");
 
   const TMDB_GENRE_MAP = {
     28: "Action",
@@ -179,6 +185,45 @@
     renderShelves();
   }
 
+  function loadTmdbCache() {
+    try {
+      const raw = localStorage.getItem(TMDB_CACHE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveTmdbCache(movies) {
+    try {
+      if (movies) {
+        localStorage.setItem(TMDB_CACHE_KEY, JSON.stringify(movies));
+      } else {
+        localStorage.removeItem(TMDB_CACHE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function loadRemovedIds() {
+    try {
+      const raw = localStorage.getItem(REMOVED_IDS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveRemovedIds() {
+    try {
+      localStorage.setItem(REMOVED_IDS_KEY, JSON.stringify(state.removedIds));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
   function loadCustomMovies() {
     try {
       const raw = localStorage.getItem(CUSTOM_MOVIES_KEY);
@@ -214,12 +259,15 @@
   }
 
   function getItems() {
+    const removed = new Set(state.removedIds);
     if (state.media === "music") {
-      return SAMPLE_MUSIC;
+      return SAMPLE_MUSIC.filter((m) => !removed.has(m.id));
     }
     const base = state.tmdbMovies || SAMPLE_MOVIES;
     const customIds = new Set(state.customMovies.map((m) => m.id));
-    return [...state.customMovies, ...base.filter((m) => !customIds.has(m.id))];
+    return [...state.customMovies, ...base.filter((m) => !customIds.has(m.id))].filter(
+      (m) => !removed.has(m.id)
+    );
   }
 
   function getEntry(item) {
@@ -415,10 +463,34 @@
         input.select();
       });
 
+      const rightControls = document.createElement("div");
+      rightControls.className = "shelf-label-actions";
+
       const countSpan = document.createElement("span");
       countSpan.textContent = `${items.length} ${isMusic ? "albums" : "films"}`;
+      rightControls.appendChild(countSpan);
+
+      if (shelvesLayout.length > 1) {
+        const deleteShelfBtn = document.createElement("button");
+        deleteShelfBtn.type = "button";
+        deleteShelfBtn.className = "shelf-delete-btn";
+        deleteShelfBtn.title = "Delete shelf";
+        deleteShelfBtn.textContent = "Delete";
+        deleteShelfBtn.addEventListener("click", () => {
+          const remaining = shelvesLayout.filter((s) => s.id !== shelfDef.id);
+          if (remaining.length === 0) return;
+          if (shelfDef.itemIds.length > 0) {
+            remaining[0].itemIds.push(...shelfDef.itemIds);
+          }
+          state.shelfLayouts[state.media] = remaining;
+          saveShelfLayouts();
+          renderShelves();
+        });
+        rightControls.appendChild(deleteShelfBtn);
+      }
+
       label.appendChild(titleBtn);
-      label.appendChild(countSpan);
+      label.appendChild(rightControls);
 
       const rowWrap = document.createElement("div");
       rowWrap.className = "shelf-row-wrap";
@@ -894,8 +966,7 @@
     personalReviewInput.value = entry.review || "";
     renderCommunityReviews(item);
 
-    const isCustom = state.customMovies.some((m) => m.id === item.id);
-    removeFromShelfBtn.hidden = !isCustom;
+    removeFromShelfBtn.hidden = false;
 
     // Populate shelf move dropdown (handy on mobile too)
     const shelves = ensureShelfLayout(getItems());
@@ -1091,6 +1162,10 @@
     if (!item) return;
     state.customMovies = state.customMovies.filter((m) => m.id !== item.id);
     saveCustomMovies();
+    if (!state.removedIds.includes(item.id)) {
+      state.removedIds.push(item.id);
+      saveRemovedIds();
+    }
     closeDetailModal();
     renderShelves();
   });
@@ -1213,6 +1288,58 @@
     if (e.target === myPageModal) closeMyPageModal();
   });
 
+  // Backup Export / Import (JSON)
+  exportBackupBtn.addEventListener("click", () => {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      userEntries: state.userEntries,
+      customMovies: state.customMovies,
+      shelfLayouts: state.shelfLayouts
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `seoga-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    backupStatusMsg.textContent = "Backup file downloaded.";
+  });
+
+  importBackupInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result || "{}"));
+        if (data.userEntries && typeof data.userEntries === "object") {
+          state.userEntries = data.userEntries;
+          saveUserEntries();
+        }
+        if (Array.isArray(data.customMovies)) {
+          state.customMovies = data.customMovies;
+          saveCustomMovies();
+        }
+        if (data.shelfLayouts && typeof data.shelfLayouts === "object") {
+          state.shelfLayouts = data.shelfLayouts;
+          saveShelfLayouts();
+        }
+        renderShelves();
+        renderMyPageStats();
+        backupStatusMsg.textContent = "Backup restored successfully.";
+      } catch {
+        backupStatusMsg.textContent = "Invalid backup JSON file.";
+      } finally {
+        importBackupInput.value = "";
+      }
+    };
+    reader.readAsText(file);
+  });
+
   // Add Movie via TMDB Search Modal
   function openAddMovieModal() {
     addMovieStatusMsg.textContent = localStorage.getItem(TMDB_KEY_STORAGE)
@@ -1272,6 +1399,8 @@
       if (!alreadyAdded) {
         addBtn.addEventListener("click", () => {
           const mapped = mapTmdbMovie(movie, state.customMovies.length + idx);
+          state.removedIds = state.removedIds.filter((rid) => rid !== mapped.id);
+          saveRemovedIds();
           state.customMovies.unshift(mapped);
           saveCustomMovies();
           state.media = "movie";
@@ -1353,6 +1482,7 @@
       const movies = await fetchFromTmdb(key);
       localStorage.setItem(TMDB_KEY_STORAGE, key);
       state.tmdbMovies = movies;
+      saveTmdbCache(movies);
       state.media = "movie";
       document.querySelectorAll(".media-tab").forEach((t) => {
         t.classList.toggle("is-active", t.dataset.media === "movie");
@@ -1367,6 +1497,7 @@
 
   resetSampleBtn.addEventListener("click", () => {
     state.tmdbMovies = null;
+    saveTmdbCache(null);
     tmdbStatusMsg.textContent = "Restored sample films.";
     renderShelves();
   });
@@ -1380,6 +1511,20 @@
     }
   });
 
-  // Initial render
+  // Initial render (uses cached TMDB films immediately if available)
   renderShelves();
+
+  // Auto-load from TMDB on startup if an API key is already saved
+  const savedTmdbKey = (localStorage.getItem(TMDB_KEY_STORAGE) || "").trim();
+  if (savedTmdbKey && !state.tmdbMovies) {
+    fetchFromTmdb(savedTmdbKey)
+      .then((movies) => {
+        state.tmdbMovies = movies;
+        saveTmdbCache(movies);
+        if (state.media === "movie") renderShelves();
+      })
+      .catch(() => {
+        // Keep current shelf silently if offline/timeout
+      });
+  }
 })();
