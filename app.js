@@ -6,6 +6,15 @@
   const TMDB_KEY_STORAGE = "seoga_tmdb_api_key";
   const TMDB_CACHE_KEY = "seoga_tmdb_cache_v1";
 
+  function getTmdbKey() {
+    const stored = (localStorage.getItem(TMDB_KEY_STORAGE) || "").trim();
+    if (stored) return stored;
+    const fromEnv = (window.ENV && typeof window.ENV.TMDB_API_KEY === "string")
+      ? window.ENV.TMDB_API_KEY.trim()
+      : "";
+    return fromEnv;
+  }
+
   const state = {
     media: "movie", // "movie" | "music"
     search: "",
@@ -607,7 +616,8 @@
         }
 
         let leaveTimer = null;
-        const expand = () => {
+        const expand = (e) => {
+          if (e && e.pointerType === "touch") return;
           if (state.draggedItemId) return;
           window.clearTimeout(leaveTimer);
           document.querySelectorAll(".shelf-slot.is-expanded").forEach((el) => {
@@ -615,7 +625,8 @@
           });
           slot.classList.add("is-expanded");
         };
-        const collapse = () => {
+        const collapse = (e) => {
+          if (e && e.pointerType === "touch") return;
           window.clearTimeout(leaveTimer);
           leaveTimer = window.setTimeout(() => {
             slot.classList.remove("is-expanded");
@@ -774,6 +785,14 @@
             suppressNextClick = false;
             return;
           }
+          const isTouchDevice = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+          if (isTouchDevice && !slot.classList.contains("is-expanded")) {
+            document.querySelectorAll(".shelf-slot.is-expanded").forEach((el) => {
+              if (el !== slot) el.classList.remove("is-expanded");
+            });
+            slot.classList.add("is-expanded");
+            return;
+          }
           openDetailModal(item.id);
         };
         slot.addEventListener("click", open);
@@ -874,8 +893,8 @@
 
   async function enrichTmdbMovieDetails(item) {
     if (!item || !item.tmdbId || state.media === "music" || item._detailsLoaded) return;
-    const rawKey = (localStorage.getItem(TMDB_KEY_STORAGE) || "").trim();
-    if (!rawKey) return;
+    const rawKey = getTmdbKey();
+    if (!rawKey && !isProxyAvailable()) return;
 
     try {
       const details = await tmdbFetch(
@@ -1043,40 +1062,76 @@
     };
   }
 
-  // Reusable TMDB fetch (supports both v3 API key and v4 Bearer token)
+  function isProxyAvailable() {
+    return window.location.protocol === "https:" || window.location.protocol === "http:";
+  }
+
+  // Reusable TMDB fetch: uses Vercel /api/tmdb proxy first (no key needed for visitors),
+  // falling back to direct api.themoviedb.org with a local key when running via file://.
   async function tmdbFetch(pathWithQuery, rawKey) {
-    const isBearer = rawKey.length > 60 || rawKey.startsWith("eyJ");
-    const sep = pathWithQuery.includes("?") ? "&" : "?";
-    const url = isBearer
-      ? `https://api.themoviedb.org/3${pathWithQuery}`
-      : `https://api.themoviedb.org/3${pathWithQuery}${sep}api_key=${encodeURIComponent(rawKey)}`;
+    const qIdx = pathWithQuery.indexOf("?");
+    const pathname = qIdx >= 0 ? pathWithQuery.slice(0, qIdx) : pathWithQuery;
+    const queryStr = qIdx >= 0 ? pathWithQuery.slice(qIdx + 1) : "";
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 8000);
 
-    let res;
     try {
-      res = await fetch(url, {
+      // 1) Try Vercel serverless proxy first when served over http(s)
+      if (isProxyAvailable()) {
+        const proxyParams = new URLSearchParams(queryStr);
+        proxyParams.set("path", pathname);
+        try {
+          const proxyRes = await fetch(`/api/tmdb?${proxyParams.toString()}`, {
+            signal: controller.signal
+          });
+          if (proxyRes.ok) {
+            return proxyRes.json();
+          }
+          // If proxy isn't configured or missing and user has no local key, surface server message
+          if (!rawKey) {
+            if (proxyRes.status === 404) {
+              throw new Error("Add your TMDB API key in Settings (top-right gear icon) first.");
+            }
+            const errData = await proxyRes.json().catch(() => ({}));
+            throw new Error(errData.error || "TMDB proxy error (HTTP " + proxyRes.status + ").");
+          }
+        } catch (proxyErr) {
+          if (!rawKey) throw proxyErr;
+        }
+      }
+
+      // 2) Fallback: direct call using localStorage / env.js key
+      if (!rawKey) {
+        throw new Error("Add your TMDB API key in Settings (top-right gear icon) first.");
+      }
+
+      const isBearer = rawKey.length > 60 || rawKey.startsWith("eyJ");
+      const sep = pathWithQuery.includes("?") ? "&" : "?";
+      const url = isBearer
+        ? `https://api.themoviedb.org/3${pathWithQuery}`
+        : `https://api.themoviedb.org/3${pathWithQuery}${sep}api_key=${encodeURIComponent(rawKey)}`;
+
+      const res = await fetch(url, {
         headers: isBearer ? { Authorization: `Bearer ${rawKey}` } : {},
         signal: controller.signal
       });
+      if (!res.ok) {
+        throw new Error("Invalid TMDB API key or Bearer token (HTTP " + res.status + ").");
+      }
+      return res.json();
     } catch (err) {
       if (err && err.name === "AbortError") {
         throw new Error(
           "TMDB request timed out (ERR_CONNECTION_TIMED_OUT). Check your network or firewall."
         );
       }
-      throw new Error(
-        "Unable to connect to TMDB. Check your network connection or API key."
-      );
+      throw err instanceof Error
+        ? err
+        : new Error("Unable to connect to TMDB. Check your network connection or API key.");
     } finally {
       window.clearTimeout(timer);
     }
-
-    if (!res.ok) {
-      throw new Error("Invalid TMDB API key or Bearer token (HTTP " + res.status + ").");
-    }
-    return res.json();
   }
 
   async function fetchFromTmdb(rawKey) {
@@ -1342,7 +1397,7 @@
 
   // Add Movie via TMDB Search Modal
   function openAddMovieModal() {
-    addMovieStatusMsg.textContent = localStorage.getItem(TMDB_KEY_STORAGE)
+    addMovieStatusMsg.textContent = getTmdbKey() || isProxyAvailable()
       ? ""
       : "Add your TMDB API key in Settings (top-right gear icon) first.";
     tmdbSearchResults.innerHTML = "";
@@ -1419,8 +1474,8 @@
   }
 
   async function runMovieSearch() {
-    const key = (localStorage.getItem(TMDB_KEY_STORAGE) || "").trim();
-    if (!key) {
+    const key = getTmdbKey();
+    if (!key && !isProxyAvailable()) {
       addMovieStatusMsg.textContent = "Add your TMDB API key in Settings (top-right gear icon) first.";
       return;
     }
@@ -1455,7 +1510,7 @@
 
   // TMDB Settings Modal
   openTmdbBtn.addEventListener("click", () => {
-    tmdbKeyInput.value = localStorage.getItem(TMDB_KEY_STORAGE) || "";
+    tmdbKeyInput.value = getTmdbKey();
     tmdbStatusMsg.textContent = "";
     tmdbModal.classList.add("is-open");
     tmdbModal.setAttribute("aria-hidden", "false");
@@ -1502,6 +1557,14 @@
     renderShelves();
   });
 
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".shelf-slot")) {
+      document.querySelectorAll(".shelf-slot.is-expanded").forEach((el) => {
+        el.classList.remove("is-expanded");
+      });
+    }
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (detailModal.classList.contains("is-open")) closeDetailModal();
@@ -1514,9 +1577,9 @@
   // Initial render (uses cached TMDB films immediately if available)
   renderShelves();
 
-  // Auto-load from TMDB on startup if an API key is already saved
-  const savedTmdbKey = (localStorage.getItem(TMDB_KEY_STORAGE) || "").trim();
-  if (savedTmdbKey && !state.tmdbMovies) {
+  // Auto-load from TMDB on startup via Vercel proxy or saved local key
+  const savedTmdbKey = getTmdbKey();
+  if ((savedTmdbKey || isProxyAvailable()) && !state.tmdbMovies) {
     fetchFromTmdb(savedTmdbKey)
       .then((movies) => {
         state.tmdbMovies = movies;
@@ -1524,7 +1587,7 @@
         if (state.media === "movie") renderShelves();
       })
       .catch(() => {
-        // Keep current shelf silently if offline/timeout
+        // Keep current shelf silently if offline/unconfigured
       });
   }
 })();
