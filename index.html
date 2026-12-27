@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEOGA · Film &amp; Music Shelf</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="top-gradient" aria-hidden="true"></div>
+
+  <!-- Top Navigation -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-title">SEOGA</span>
+      </div>
+
+      <nav class="media-tabs" role="tablist" aria-label="Media type">
+        <button class="media-tab is-active" data-media="movie" role="tab" aria-selected="true">
+          Films
+        </button>
+        <button class="media-tab" data-media="music" role="tab" aria-selected="false">
+          Music
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="search-box">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Search title, director..."
+            autocomplete="off"
+          />
+        </div>
+        <button id="openMyPageBtn" class="ghost-header-btn" title="Stats &amp; My Page">
+          My Page
+        </button>
+        <button id="openAddMovieBtn" class="add-movie-btn" title="Search TMDB &amp; add film">
+          + Add Film
+        </button>
+        <button id="openTmdbBtn" class="icon-btn" title="TMDB API Settings">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-container">
+    <!-- Wide Bold Display Hero -->
+    <section class="hero-section">
+      <h1 class="hero-title" id="heroTitle">WATCHED</h1>
+      <div class="hero-count">
+        <span class="hero-count-badge" id="watchedCountBadge">12 films</span>
+        <button type="button" class="add-shelf-btn" id="addShelfBtn">+ New Shelf</button>
+      </div>
+    </section>
+
+    <!-- Bookshelf Area -->
+    <section id="shelfContainer" class="shelf-container" aria-label="Watched shelf"></section>
+  </main>
+
+  <!-- Bento Detail Modal -->
+  <div id="detailModal" class="modal-backdrop" aria-hidden="true">
+    <div class="bento-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="closeDetailBtn" aria-label="Close">&times;</button>
+
+      <div class="bento-grid">
+        <!-- Left Column: Top Poster + Score Tiles, Bottom About Card -->
+        <div class="bento-left">
+          <div class="bento-top-row">
+            <div id="modalPoster" class="bento-poster-card"></div>
+
+            <div class="bento-stat-stack">
+              <div class="bento-score-tile">
+                <span class="score-value" id="modalScore">8.6</span>
+                <span class="score-label" id="modalScoreLabel">AUDIENCE</span>
+              </div>
+              <div class="bento-grade-tile">
+                <span class="grade-value" id="modalGrade">R</span>
+                <span class="grade-label" id="modalYearTile">2019</span>
+              </div>
+            </div>
+          </div>
+
+          <section class="bento-about-card">
+            <p class="about-eyebrow" id="modalOriginalTitle">ABOUT FILM</p>
+            <h2 class="about-title" id="modalTitle"></h2>
+            <p class="about-synopsis" id="modalSynopsis"></p>
+
+            <div class="about-meta-grid" id="modalMeta"></div>
+          </section>
+        </div>
+
+        <!-- Right Column: My Review + Other Reviews -->
+        <div class="bento-right">
+          <section class="bento-dark-card">
+            <div class="card-header-row">
+              <h3 class="card-title">My Review</h3>
+              <span class="saved-indicator" id="savedIndicator">Saved</span>
+            </div>
+
+            <div class="rating-row">
+              <div class="star-picker" id="starPicker" role="radiogroup" aria-label="Select rating">
+                <button type="button" class="star-btn" data-rating="1" aria-label="1 star">★</button>
+                <button type="button" class="star-btn" data-rating="2" aria-label="2 stars">★</button>
+                <button type="button" class="star-btn" data-rating="3" aria-label="3 stars">★</button>
+                <button type="button" class="star-btn" data-rating="4" aria-label="4 stars">★</button>
+                <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
+              </div>
+              <span class="rating-value" id="ratingValue">0 / 5</span>
+            </div>
+
+            <textarea
+              id="personalReviewInput"
+              class="review-textarea"
+              rows="3"
+              placeholder="Write a short thought or review..."
+            ></textarea>
+
+            <div class="form-actions">
+              <button type="button" id="removeFromShelfBtn" class="ghost-btn ghost-btn--danger" hidden>
+                Remove
+              </button>
+              <button type="button" id="saveReviewBtn" class="accent-btn">
+                Save
+              </button>
+            </div>
+
+            <div class="shelf-move-row">
+              <label class="shelf-move-label" for="moveShelfSelect">Move to shelf</label>
+              <select id="moveShelfSelect" class="shelf-move-select"></select>
+            </div>
+          </section>
+
+          <section class="bento-dark-card bento-community-card">
+            <div class="card-header-row">
+              <h3 class="card-title">Other Reviews</h3>
+              <span class="avg-rating" id="communityAvg"></span>
+            </div>
+
+            <ul id="communityReviewsList" class="community-list"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TMDB API Settings Modal -->
+  <div id="tmdbModal" class="modal-backdrop" aria-hidden="true">
+    <div class="bento-modal bento-modal--compact" role="dialog" aria-modal="true" aria-labelledby="tmdbModalTitle">
+      <button class="modal-close" id="closeTmdbBtn" aria-label="Close">&times;</button>
+      <h2 class="about-title" id="tmdbModalTitle">TMDB API</h2>
+      <p class="about-synopsis">
+        Enter your TMDB API key (v3) or Read Access Token (v4) to load real films, posters, directors, genres, and reviews.
+      </p>
+      <label class="field-label" for="tmdbKeyInput">TMDB API Key</label>
+      <input
+        id="tmdbKeyInput"
+        type="password"
+        class="text-input"
+        placeholder="e.g. a1b2c3d4e5f6..."
+        autocomplete="off"
+      />
+      <p id="tmdbStatusMsg" class="status-msg"></p>
+      <div class="form-actions">
+        <button type="button" id="resetSampleBtn" class="ghost-btn">Reset Sample</button>
+        <button type="button" id="loadTmdbBtn" class="accent-btn">Load Films</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Film via TMDB Search Modal -->
+  <div id="addMovieModal" class="modal-backdrop" aria-hidden="true">
+    <div class="bento-modal bento-modal--search" role="dialog" aria-modal="true" aria-labelledby="addMovieModalTitle">
+      <button class="modal-close" id="closeAddMovieBtn" aria-label="Close">&times;</button>
+      <h2 class="about-title" id="addMovieModalTitle">Add from TMDB</h2>
+      <p class="about-synopsis">
+        Search any film and place it straight onto your shelf. Added films are saved automatically.
+      </p>
+
+      <div class="add-search-row">
+        <input
+          id="tmdbSearchInput"
+          type="search"
+          class="text-input"
+          placeholder="Search film title (e.g. Oppenheimer, Dune...)"
+          autocomplete="off"
+        />
+        <button type="button" id="tmdbSearchBtn" class="accent-btn">Search</button>
+      </div>
+
+      <p id="addMovieStatusMsg" class="status-msg"></p>
+      <div id="tmdbSearchResults" class="search-results-list"></div>
+    </div>
+  </div>
+
+  <!-- My Page / Genre Stats Modal -->
+  <div id="myPageModal" class="modal-backdrop" aria-hidden="true">
+    <div class="bento-modal bento-modal--mypage" role="dialog" aria-modal="true" aria-labelledby="myPageModalTitle">
+      <button class="modal-close" id="closeMyPageBtn" aria-label="Close">&times;</button>
+
+      <div class="mypage-header">
+        <h2 class="about-title" id="myPageModalTitle">My Page</h2>
+      </div>
+
+      <div class="mypage-bento">
+        <div class="mypage-top-grid">
+          <div class="bento-about-card mypage-fav-card">
+            <p class="about-eyebrow">FAVORITE GENRE</p>
+            <h3 class="mypage-fav-genre" id="favGenreName">-</h3>
+            <p class="about-synopsis" id="favGenreSub">Based on your shelf collection.</p>
+          </div>
+
+          <div class="mypage-stat-pair">
+            <div class="bento-score-tile">
+              <span class="score-value" id="statAvgRating">0.0</span>
+              <span class="score-label">MY AVG</span>
+            </div>
+            <div class="bento-grade-tile">
+              <span class="grade-value" id="statTotalWatched">0</span>
+              <span class="grade-label" id="statReviewedSub">0 reviews</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mypage-bottom-grid">
+          <section class="bento-dark-card">
+            <div class="card-header-row">
+              <h3 class="card-title">Genre Stats</h3>
+            </div>
+            <div id="genreStatsList" class="stats-bar-list"></div>
+          </section>
+
+          <section class="bento-dark-card">
+            <div class="card-header-row">
+              <h3 class="card-title">Rating Distribution</h3>
+            </div>
+            <div id="ratingStatsList" class="stats-bar-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
