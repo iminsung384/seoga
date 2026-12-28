@@ -13,7 +13,13 @@ function sanitizeId(raw) {
 }
 
 module.exports = async function handler(req, res) {
-  const supabaseUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const rawSupabaseUrl = (process.env.SUPABASE_URL || "").trim();
+  let supabaseUrl = "";
+  try {
+    supabaseUrl = rawSupabaseUrl ? new URL(rawSupabaseUrl).origin : "";
+  } catch {
+    supabaseUrl = rawSupabaseUrl.replace(/\/rest\/v1.*$/i, "").replace(/\/+$/, "");
+  }
   const supabaseKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_ANON_KEY ||
