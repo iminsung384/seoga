@@ -926,7 +926,7 @@
 
     try {
       const details = await tmdbFetch(
-        `/movie/${item.tmdbId}?language=en-US&append_to_response=credits,reviews`,
+        `/movie/${item.tmdbId}?language=ko-KR&append_to_response=credits,reviews`,
         rawKey
       );
 
@@ -936,7 +936,7 @@
       item.creator = director ? director.name : "Unknown";
 
       if (Array.isArray(details.genres) && details.genres.length > 0) {
-        item.genres = details.genres.map((g) => g.name);
+        item.genres = details.genres.map((g) => TMDB_GENRE_MAP[g.id] || g.name);
         item.genre = item.genres.slice(0, 2).join(" · ");
       }
       if (details.runtime) {
@@ -949,6 +949,19 @@
       let reviewResults = details.reviews && Array.isArray(details.reviews.results)
         ? details.reviews.results
         : [];
+      if (reviewResults.length === 0) {
+        try {
+          const enReviews = await tmdbFetch(
+            `/movie/${item.tmdbId}/reviews?language=en-US&page=1`,
+            rawKey
+          );
+          if (Array.isArray(enReviews.results)) {
+            reviewResults = enReviews.results;
+          }
+        } catch {
+          // Ignore fallback review fetch errors
+        }
+      }
       if (reviewResults.length > 0) {
         item.communityReviews = reviewResults.slice(0, 6).map((rev) => {
           const rawScore = rev.author_details && rev.author_details.rating;
@@ -1170,14 +1183,14 @@
   }
 
   async function fetchFromTmdb(rawKey) {
-    const data = await tmdbFetch("/movie/popular?language=en-US&page=1", rawKey);
+    const data = await tmdbFetch("/movie/popular?language=ko-KR&region=KR&page=1", rawKey);
     const results = (data.results || []).slice(0, 16);
     return results.map((movie, idx) => mapTmdbMovie(movie, idx));
   }
 
   async function searchTmdbMovies(query, rawKey) {
     const data = await tmdbFetch(
-      `/search/movie?language=en-US&include_adult=false&query=${encodeURIComponent(query)}`,
+      `/search/movie?language=ko-KR&region=KR&include_adult=false&query=${encodeURIComponent(query)}`,
       rawKey
     );
     return (data.results || []).slice(0, 12);
