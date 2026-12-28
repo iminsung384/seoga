@@ -125,6 +125,91 @@
     "#354b5c"
   ];
 
+  let cloudSyncTimer = null;
+  let isApplyingCloudState = false;
+  let cloudSyncEnabled = false;
+
+  function getSpaceId() {
+    try {
+      const sp = new URLSearchParams(window.location.search).get("space");
+      const cleaned = (sp || "default").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+      return cleaned || "default";
+    } catch {
+      return "default";
+    }
+  }
+
+  function buildArchivePayload() {
+    return {
+      version: 1,
+      userEntries: state.userEntries,
+      customMovies: state.customMovies,
+      removedIds: state.removedIds,
+      shelfLayouts: state.shelfLayouts
+    };
+  }
+
+  function scheduleCloudSync() {
+    if (!cloudSyncEnabled || isApplyingCloudState || !isProxyAvailable()) return;
+    window.clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = window.setTimeout(() => {
+      pushCloudState();
+    }, 600);
+  }
+
+  async function pushCloudState() {
+    if (!isProxyAvailable()) return;
+    try {
+      await fetch(`/api/state?id=${encodeURIComponent(getSpaceId())}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: buildArchivePayload() })
+      });
+    } catch {
+      // Fail silently; data remains safely in localStorage
+    }
+  }
+
+  async function loadCloudState() {
+    if (!isProxyAvailable()) return;
+    try {
+      const res = await fetch(`/api/state?id=${encodeURIComponent(getSpaceId())}`, {
+        cache: "no-store"
+      });
+      if (!res.ok) return;
+      const result = await res.json();
+      cloudSyncEnabled = true;
+
+      if (result && result.data && typeof result.data === "object") {
+        const d = result.data;
+        isApplyingCloudState = true;
+        if (d.userEntries && typeof d.userEntries === "object") {
+          state.userEntries = d.userEntries;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.userEntries));
+        }
+        if (Array.isArray(d.customMovies)) {
+          state.customMovies = d.customMovies;
+          localStorage.setItem(CUSTOM_MOVIES_KEY, JSON.stringify(state.customMovies));
+        }
+        if (Array.isArray(d.removedIds)) {
+          state.removedIds = d.removedIds;
+          localStorage.setItem(REMOVED_IDS_KEY, JSON.stringify(state.removedIds));
+        }
+        if (d.shelfLayouts && typeof d.shelfLayouts === "object") {
+          state.shelfLayouts = d.shelfLayouts;
+          localStorage.setItem(SHELF_LAYOUT_KEY, JSON.stringify(state.shelfLayouts));
+        }
+        isApplyingCloudState = false;
+        renderShelves();
+      } else {
+        // First time after Supabase setup: seed cloud with current local state
+        pushCloudState();
+      }
+    } catch {
+      // Supabase not configured or offline — continue with localStorage
+    }
+  }
+
   function loadShelfLayouts() {
     try {
       const raw = localStorage.getItem(SHELF_LAYOUT_KEY);
@@ -134,12 +219,13 @@
     }
   }
 
-  function saveShelfLayouts() {
+  function saveShelfLayouts(skipCloud = false) {
     try {
       localStorage.setItem(SHELF_LAYOUT_KEY, JSON.stringify(state.shelfLayouts));
     } catch {
       // Ignore storage quota errors
     }
+    if (!skipCloud) scheduleCloudSync();
   }
 
   function ensureShelfLayout(allItems) {
@@ -174,7 +260,7 @@
       shelves[0].itemIds.unshift(...missing.map((m) => m.id));
     }
 
-    saveShelfLayouts();
+    saveShelfLayouts(true);
     return shelves;
   }
 
@@ -252,6 +338,7 @@
     } catch {
       // Ignore storage quota errors
     }
+    scheduleCloudSync();
   }
 
   function loadCustomMovies() {
@@ -269,6 +356,7 @@
     } catch {
       // Ignore storage quota errors
     }
+    scheduleCloudSync();
   }
 
   function loadUserEntries() {
@@ -286,6 +374,7 @@
     } catch {
       // Ignore storage quota errors
     }
+    scheduleCloudSync();
   }
 
   function getItems() {
@@ -1622,8 +1711,11 @@
     }
   });
 
-  // Initial render (uses cached TMDB films immediately if available)
+  // Initial render (uses cached state immediately)
   renderShelves();
+
+  // Pull synced state from Supabase (PC / mobile / any browser share the same shelf)
+  loadCloudState();
 
   // Auto-load from TMDB on startup via Vercel proxy or saved local key
   const savedTmdbKey = getTmdbKey();
