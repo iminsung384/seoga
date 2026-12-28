@@ -107,30 +107,55 @@
           </section>
         </div>
 
-        <!-- Right Column: My Review + Other Reviews -->
+        <!-- Right Column: Spacious My Review Card -->
         <div class="bento-right">
-          <section class="bento-dark-card">
+          <section class="bento-dark-card bento-review-card">
             <div class="card-header-row">
               <h3 class="card-title">My Review</h3>
               <span class="saved-indicator" id="savedIndicator">Saved</span>
             </div>
 
             <div class="rating-row">
-              <div class="star-picker" id="starPicker" role="radiogroup" aria-label="Select rating">
-                <button type="button" class="star-btn" data-rating="1" aria-label="1 star">★</button>
-                <button type="button" class="star-btn" data-rating="2" aria-label="2 stars">★</button>
-                <button type="button" class="star-btn" data-rating="3" aria-label="3 stars">★</button>
-                <button type="button" class="star-btn" data-rating="4" aria-label="4 stars">★</button>
-                <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
+              <div class="star-picker" id="starPicker" role="radiogroup" aria-label="Select rating (0.5 steps)">
+                <div class="star-slot" data-star="1">
+                  <span class="star-base" aria-hidden="true">★</span>
+                  <span class="star-fill" aria-hidden="true">★</span>
+                  <button type="button" class="star-hit star-hit--left" data-rating="0.5" aria-label="0.5 stars"></button>
+                  <button type="button" class="star-hit star-hit--right" data-rating="1" aria-label="1 star"></button>
+                </div>
+                <div class="star-slot" data-star="2">
+                  <span class="star-base" aria-hidden="true">★</span>
+                  <span class="star-fill" aria-hidden="true">★</span>
+                  <button type="button" class="star-hit star-hit--left" data-rating="1.5" aria-label="1.5 stars"></button>
+                  <button type="button" class="star-hit star-hit--right" data-rating="2" aria-label="2 stars"></button>
+                </div>
+                <div class="star-slot" data-star="3">
+                  <span class="star-base" aria-hidden="true">★</span>
+                  <span class="star-fill" aria-hidden="true">★</span>
+                  <button type="button" class="star-hit star-hit--left" data-rating="2.5" aria-label="2.5 stars"></button>
+                  <button type="button" class="star-hit star-hit--right" data-rating="3" aria-label="3 stars"></button>
+                </div>
+                <div class="star-slot" data-star="4">
+                  <span class="star-base" aria-hidden="true">★</span>
+                  <span class="star-fill" aria-hidden="true">★</span>
+                  <button type="button" class="star-hit star-hit--left" data-rating="3.5" aria-label="3.5 stars"></button>
+                  <button type="button" class="star-hit star-hit--right" data-rating="4" aria-label="4 stars"></button>
+                </div>
+                <div class="star-slot" data-star="5">
+                  <span class="star-base" aria-hidden="true">★</span>
+                  <span class="star-fill" aria-hidden="true">★</span>
+                  <button type="button" class="star-hit star-hit--left" data-rating="4.5" aria-label="4.5 stars"></button>
+                  <button type="button" class="star-hit star-hit--right" data-rating="5" aria-label="5 stars"></button>
+                </div>
               </div>
               <span class="rating-value" id="ratingValue">0 / 5</span>
             </div>
 
             <textarea
               id="personalReviewInput"
-              class="review-textarea"
-              rows="3"
-              placeholder="Write a short thought or review..."
+              class="review-textarea review-textarea--large"
+              rows="10"
+              placeholder="Write your thoughts, favorite scenes, or notes about this film..."
             ></textarea>
 
             <div class="form-actions">
@@ -146,15 +171,6 @@
               <label class="shelf-move-label" for="moveShelfSelect">Move to shelf</label>
               <select id="moveShelfSelect" class="shelf-move-select"></select>
             </div>
-          </section>
-
-          <section class="bento-dark-card bento-community-card">
-            <div class="card-header-row">
-              <h3 class="card-title">Other Reviews</h3>
-              <span class="avg-rating" id="communityAvg"></span>
-            </div>
-
-            <ul id="communityReviewsList" class="community-list"></ul>
           </section>
         </div>
       </div>

@@ -932,48 +932,18 @@
   }
 
   function renderStarPicker(rating) {
-    state.draftRating = rating;
-    ratingValue.textContent = rating ? `${rating} / 5` : "Select rating";
-    starPicker.querySelectorAll(".star-btn").forEach((btn) => {
-      const value = Number(btn.dataset.rating);
-      btn.classList.toggle("is-filled", value <= rating);
+    const val = Math.max(0, Math.min(5, Number(rating) || 0));
+    state.draftRating = val;
+    ratingValue.textContent = val ? `${val} / 5` : "Select rating";
+    starPicker.querySelectorAll(".star-slot").forEach((slot) => {
+      const starNum = Number(slot.dataset.star);
+      slot.classList.toggle("is-full", val >= starNum);
+      slot.classList.toggle("is-half", val >= starNum - 0.5 && val < starNum);
     });
   }
 
-  function renderCommunityReviews(item) {
-    const reviews = item.communityReviews || [];
-    if (reviews.length === 0) {
-      communityAvg.textContent = "";
-      communityReviewsList.innerHTML = `
-        <li class="community-card">
-          <p class="community-comment">No community reviews yet.</p>
-        </li>
-      `;
-      return;
-    }
-
-    const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
-    communityAvg.textContent = `Avg ★ ${avg.toFixed(1)} (${reviews.length})`;
-
-    communityReviewsList.innerHTML = reviews
-      .map((r) => {
-        const stars = "★".repeat(r.rating) + "☆".repeat(Math.max(0, 5 - r.rating));
-        const initial = (r.author || "?").charAt(0);
-        return `
-          <li class="community-card">
-            <div class="community-card-header">
-              <div class="community-user">
-                <span class="community-avatar">${escapeHtml(initial)}</span>
-                <span>${escapeHtml(r.author)}</span>
-              </div>
-              <span class="community-stars" aria-label="${r.rating}점">${stars}</span>
-            </div>
-            <p class="community-comment">${escapeHtml(r.comment)}</p>
-            <div class="community-date">${escapeHtml(r.date)}</div>
-          </li>
-        `;
-      })
-      .join("");
+  function renderCommunityReviews() {
+    if (!communityReviewsList || !communityAvg) return;
   }
 
   function flashSavedIndicator() {
@@ -1319,7 +1289,7 @@
     if (e.target === detailModal) closeDetailModal();
   });
 
-  starPicker.querySelectorAll(".star-btn").forEach((btn) => {
+  starPicker.querySelectorAll(".star-hit").forEach((btn) => {
     btn.addEventListener("click", () => {
       renderStarPicker(Number(btn.dataset.rating));
     });
@@ -1382,15 +1352,19 @@
     let ratedCount = 0;
     let ratingSum = 0;
     let reviewCount = 0;
-    const ratingBuckets = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    const ratingLevels = [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5];
+    const ratingBuckets = Object.fromEntries(ratingLevels.map((lvl) => [lvl, 0]));
     const genreCounts = new Map();
 
     items.forEach((item) => {
       const entry = getEntry(item);
-      if (entry.rating >= 1 && entry.rating <= 5) {
+      if (entry.rating >= 0.5 && entry.rating <= 5) {
         ratedCount += 1;
         ratingSum += entry.rating;
-        ratingBuckets[entry.rating] += 1;
+        const snapped = Math.round(entry.rating * 2) / 2;
+        if (snapped in ratingBuckets) {
+          ratingBuckets[snapped] += 1;
+        }
       }
       if (entry.review && entry.review.trim().length > 0) {
         reviewCount += 1;
@@ -1438,14 +1412,15 @@
     }
 
     const maxR = Math.max(1, ...Object.values(ratingBuckets));
-    ratingStatsList.innerHTML = [5, 4, 3, 2, 1]
+    ratingStatsList.innerHTML = ratingLevels
       .map((star) => {
         const count = ratingBuckets[star];
         const widthPct = count ? Math.round((count / maxR) * 100) : 0;
+        const label = star.toFixed(1);
         return `
           <div class="stat-bar-row">
             <div class="stat-bar-meta">
-              <span class="stat-bar-name">${"★".repeat(star)}</span>
+              <span class="stat-bar-name">★ ${label}</span>
               <span class="stat-bar-count">${count} ${unit}</span>
             </div>
             <div class="stat-bar-track">
