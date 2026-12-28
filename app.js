@@ -82,25 +82,25 @@
   const backupStatusMsg = document.getElementById("backupStatusMsg");
 
   const TMDB_GENRE_MAP = {
-    28: "Action",
-    12: "Adventure",
-    16: "Animation",
-    35: "Comedy",
-    80: "Crime",
-    99: "Documentary",
-    18: "Drama",
-    10751: "Family",
-    14: "Fantasy",
-    36: "History",
-    27: "Horror",
-    10402: "Music",
-    9648: "Mystery",
-    10749: "Romance",
-    878: "Sci-Fi",
-    10770: "TV Movie",
-    53: "Thriller",
-    10752: "War",
-    37: "Western"
+    28: "액션",
+    12: "모험",
+    16: "애니메이션",
+    35: "코미디",
+    80: "범죄",
+    99: "다큐멘터리",
+    18: "드라마",
+    10751: "가족",
+    14: "판타지",
+    36: "역사",
+    27: "공포",
+    10402: "음악",
+    9648: "미스터리",
+    10749: "로맨스",
+    878: "SF",
+    10770: "TV 영화",
+    53: "스릴러",
+    10752: "전쟁",
+    37: "서부"
   };
 
   // Add Movie Search Modal Elements
@@ -949,6 +949,19 @@
       let reviewResults = details.reviews && Array.isArray(details.reviews.results)
         ? details.reviews.results
         : [];
+      if (reviewResults.length === 0) {
+        try {
+          const enReviews = await tmdbFetch(
+            `/movie/${item.tmdbId}/reviews?language=en-US&page=1`,
+            rawKey
+          );
+          if (Array.isArray(enReviews.results)) {
+            reviewResults = enReviews.results;
+          }
+        } catch {
+          // Ignore fallback review fetch errors
+        }
+      }
       if (reviewResults.length > 0) {
         item.communityReviews = reviewResults.slice(0, 6).map((rev) => {
           const rawScore = rev.author_details && rev.author_details.rating;
@@ -1170,14 +1183,14 @@
   }
 
   async function fetchFromTmdb(rawKey) {
-    const data = await tmdbFetch("/movie/popular?language=en-US&page=1", rawKey);
+    const data = await tmdbFetch("/movie/popular?language=ko-KR&region=KR&page=1", rawKey);
     const results = (data.results || []).slice(0, 16);
     return results.map((movie, idx) => mapTmdbMovie(movie, idx));
   }
 
   async function searchTmdbMovies(query, rawKey) {
     const data = await tmdbFetch(
-      `/search/movie?language=en-US&include_adult=false&query=${encodeURIComponent(query)}`,
+      `/search/movie?language=ko-KR&region=KR&include_adult=false&query=${encodeURIComponent(query)}`,
       rawKey
     );
     return (data.results || []).slice(0, 12);
