@@ -382,11 +382,7 @@
     if (state.media === "music") {
       return SAMPLE_MUSIC.filter((m) => !removed.has(m.id));
     }
-    const base = state.tmdbMovies || SAMPLE_MOVIES;
-    const customIds = new Set(state.customMovies.map((m) => m.id));
-    return [...state.customMovies, ...base.filter((m) => !customIds.has(m.id))].filter(
-      (m) => !removed.has(m.id)
-    );
+    return state.customMovies.filter((m) => !removed.has(m.id));
   }
 
   function getEntry(item) {
@@ -1714,20 +1710,6 @@
   // Initial render (uses cached state immediately)
   renderShelves();
 
-  // Pull synced state from Supabase (PC / mobile / any browser share the same shelf)
+  // Pull synced state from Supabase (PC / mobile / any browser share the exact same shelf)
   loadCloudState();
-
-  // Auto-load from TMDB on startup via Vercel proxy or saved local key
-  const savedTmdbKey = getTmdbKey();
-  if ((savedTmdbKey || isProxyAvailable()) && !state.tmdbMovies) {
-    fetchFromTmdb(savedTmdbKey)
-      .then((movies) => {
-        state.tmdbMovies = movies;
-        saveTmdbCache(movies);
-        if (state.media === "movie") renderShelves();
-      })
-      .catch(() => {
-        // Keep current shelf silently if offline/unconfigured
-      });
-  }
 })();
